@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="so">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Xasuusiye</title>
+
+<link rel="manifest" href="manifest.json">
+
+<style>
+body
+ {
+    margin: 0;
+    font-family: Arial;
+    background: #0f172a;
+    color: white;
+    display: flex;
+}
+
+/* LOGIN */
+#login {
+    width: 100%;
+    text-align: center;
+    padding: 50px;
+}
+
+input, select, button {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 8px;
+    border: none;
+}
+
+button {
+    background: #22c55e;
+    color: white;
+    cursor: pointer;
+}
+
+/* APP */
+.sidebar {
+    width: 200px;
+    background: #020617;
+    height: 100vh;
+    padding: 20px;
+}
+
+.sidebar button {
+    width: 100%;
+    margin: 10px 0;
+}
+
+.content {
+    flex: 1;
+    padding: 20px;
+}
+.content {
+    flex: 1;
+    padding: 20px;
+
+    margin-left: 200px; /* IMPORTANT */
+    transition: margin-left 0.3s;
+}
+.content.full {
+    margin-left: 0;
+}
+
+.hidden { display: none; }
+
+table {
+    width: 100%;
+    margin-top: 20px;
+    border-collapse: collapse;
+}
+
+th, td {
+    border: 1px solid #334155;
+    padding: 8px;
+}
+
+.top { background: #065f46; }
+
+a {
+    color: #22c55e;
+    text-decoration: none;
+}
+</style>
+</head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#22c55e">
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+    <h2>🔐 Login</h2>
+    <input id="user" placeholder="Username">
+    <input id="pass" type="password" placeholder="Password">
+    <br>
+    <button onclick="login()">Login</button>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+    <h3>MENU</h3>
+    <button onclick="toggleMenu()">☰ Menu</button>
+    <button onclick="show('users')">Users</button>
+    <button onclick="show('daily')">Daily</button>
+    <button onclick="show('report')">Report</button>
+    <button onclick="logout()" style="background:#ef4444;">Logout</button>
+</div>
+
+<!-- CONTENT -->
+<div class="content">
+
+<!-- USERS -->
+<div id="users">
+    <h2>👥 Users</h2>
+
+    <input type="text" id="search" placeholder="Search..." onkeyup="searchUser()">
+
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Number</th>
+                <th>Call</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="userTable"></tbody>
+    </table>
+</div>
+<!-- DAILY -->
+<div id="daily" class="hidden">
+    <h2>📅 Daily Entry</h2>
+
+    <select id="userSelect"></select><br>
+
+    <input type="date" id="date">
+
+    <select id="paid">
+        <option value="1">Bixiyay</option>
+        <option value="0">Ma bixin</option>
+    </select>
+
+    <br>
+    <button onclick="saveData()">Save</button>
+</div>
+
+<!-- REPORT -->
+<div id="report" class="hidden">
+    <h2>📊 Report</h2>
+
+    <input type="month" id="month">
+    <button onclick="generate()">Generate</button>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Magaca</th>
+                <th>Bixiyay</th>
+                <th>Ma Bixin</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody id="reportBody"></tbody>
+    </table>
+</div>
+
+</div>
+</div>
+
+<script>
+let users = JSON.parse(localStorage.getItem("users")) || [];
+let data = JSON.parse(localStorage.getItem("data")) || [];
+
+
+
+/* LOGIN */
+function login() {
+    let u = document.getElementById("user").value;
+    let p = document.getElementById("pass").value;
+
+    if(u === "admin" && p === "1234") {
+        localStorage.setItem("login", "1");
+        start();
+    } else {
+        alert("Wrong login");
+    }
+}
+
+function logout() {
+    localStorage.removeItem("login");
+    location.reload();
+}
+
+/* APP START */
+function start() {
+    document.getElementById("login").style.display = "none";
+    document.getElementById("app").style.display = "flex";
+    loadUsers();
+}
+
+/* NAV */
+function show(page) {
+    document.getElementById("users").classList.add("hidden");
+    document.getElementById("daily").classList.add("hidden");
+    document.getElementById("report").classList.add("hidden");
+
+    document.getElementById(page).classList.remove("hidden");
+}
+
+/* USERS */
+function addUser() {
+    let name = document.getElementById("name").value.trim();
+    let number = document.getElementById("number").value.trim();
+
+    if(!name || !number) return;
+    
+
+    let exists = users.find(u => u.name === name && u.number === number);
+    if(exists) return alert("User already exists!");
+
+    users.push({name, number});
+    localStorage.setItem("users", JSON.stringify(users));
+
+    loadUsers();
+}
+
+function loadUsers(list = users) {
+    let table = document.getElementById("userTable");
+    let select = document.getElementById("userSelect");
+
+    table.innerHTML = "";
+    select.innerHTML = "";
+
+    list.forEach((u,i)=>{
+
+        table.innerHTML += `
+        <tr>
+            <td>${u.name}</td>
+            <td>${u.number}</td>
+            <td><a href="tel:${u.number}">📞</a></td>
+            <td>
+                <button onclick="editUser(${i})">✏️</button>
+                <button onclick="deleteUser(${i})" style="background:red;">❌</button>
+            </td>
+        </tr>
+        `;
+
+        let opt = document.createElement("option");
+        opt.value = i;
+        opt.text = u.name;
+        select.appendChild(opt);
+    });
+}
+
+function searchUser() {
+    let q = document.getElementById("search").value.toLowerCase();
+
+    let filtered = users.filter(u =>
+        u.name.toLowerCase().includes(q) ||
+        u.number.includes(q)
+    );
+
+    loadUsers(filtered);
+}
+function deleteUser(index) {
+    if(!confirm("Delete user?")) return;
+
+    users.splice(index,1);
+    localStorage.setItem("users", JSON.stringify(users));
+
+    loadUsers();
+}
+function editUser(index) {
+    let u = users[index];
+
+    let newName = prompt("Edit name:", u.name);
+    let newNumber = prompt("Edit number:", u.number);
+
+    if(!newName || !newNumber) return;
+
+    users[index] = {name:newName, number:newNumber};
+    localStorage.setItem("users", JSON.stringify(users));
+
+    loadUsers();
+}
+
+/* DAILY */
+function saveData() {
+    let user = users[document.getElementById("userSelect").value];
+    let date = document.getElementById("date").value;
+    let paid = parseInt(document.getElementById("paid").value);
+
+    if(!date) return;
+
+    let exists = data.find(d => d.name === user.name && d.date === date);
+    if(exists) return alert("Already saved!");
+
+    data.push({
+        name: user.name,
+        number: user.number,
+        date,
+        paid
+    });
+
+    localStorage.setItem("data", JSON.stringify(data));
+    alert("Saved");
+}
+
+/* REPORT */
+function generate() {
+    let month = document.getElementById("month").value;
+    let report = {};
+
+    data.forEach(d => {
+        if(d.date.startsWith(month)) {
+
+            if(!report[d.name]) {
+                report[d.name] = {name:d.name, paid:0, unpaid:0};
+            }
+
+            d.paid ? report[d.name].paid++ : report[d.name].unpaid++;
+        }
+    });
+
+    let tbody = document.getElementById("reportBody");
+    tbody.innerHTML = "";
+
+    Object.values(report).forEach((p,i)=>{
+
+        let status = p.paid===0 ? "❌ Waxba ma bixin"
+                   : p.unpaid===0 ? "✅ Wada bixiyay"
+                   : "⚠️ Qaar bixin";
+
+        tbody.innerHTML += `
+            <tr class="${i===0?'top':''}">
+                <td>${p.name}</td>
+                <td>${p.paid}</td>
+                <td>${p.unpaid}</td>
+                <td>${status}</td>
+            </tr>
+        `;
+    });
+}
+
+/* AUTO LOGIN */
+if(localStorage.getItem("login")==="1") start();
+</script>
+
+<!-- PWA -->
+<script>
+if("serviceWorker" in navigator){
+    navigator.serviceWorker.register("sw.js");
+
+window.onload = function() {
+    let menu = document.querySelector(".sidebar");
+
+    let state = localStorage.getItem("menu");
+
+    if(state === "closed") {
+        menu.style.display = "none";
+    }
+};
+window.onload = function() { let menu = document.querySelector(".sidebar"); let content = document.querySelector(".content"); if(localStorage.getItem("menu")==="closed"){ menu.classList.add("hide"); content.classList.add("full"); } };
+function toggleMenu() {
+    let menu = document.querySelector(".sidebar");
+
+    if (menu.style.display === "none") {
+        menu.style.display = "block";
+        localStorage.setItem("menu","open");
+    } else {
+        menu.style.display = "none";
+        localStorage.setItem("menu","closed");
+    }
+}
+
+function openModal() {
+    document.getElementById("userModal").style.display = "block";
+}
+
+function closeModal() {
+    document.getElementById("userModal").style.display = "none";
+}
+    
+}
+</script>
+
+
+<div id="userModal" style="display:none; position:fixed; top:20%; left:10%; right:10%; background:#111; padding:20px; border-radius:10px; z-index:999;">
+    <h3>Add New User</h3>
+
+    <input id="name" placeholder="Magaca">
+    <input id="number" placeholder="Number">
+
+    <br><br>
+
+    <button onclick="addUser()">Save</button>
+    <button onclick="closeModal()" style="background:red;">Close</button>
+</div>
+
+</body>
+</html> 
